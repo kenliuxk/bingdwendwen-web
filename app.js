@@ -6,6 +6,16 @@ const HEIGHT = canvas.height;
 const ORIGIN_X = WIDTH / 2 - 5;
 const ORIGIN_Y = 380;
 
+let waveStart = 0;
+let winkStart = 0;
+let earStart = 0;
+let winkSide = 1;
+let pointerOverHand = false;
+let pointerOverEye = false;
+let pointerOverEar = false;
+let animationFrame = 0;
+let sceneStart = performance.now();
+
 class TurtleCanvas {
   constructor(context) {
     this.ctx = context;
@@ -141,8 +151,10 @@ class TurtleCanvas {
   }
 }
 
-function drawScene() {
+function drawScene(waveProgress = 0, winkProgress = 0, earProgress = 0) {
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
+  drawFloatingBanner(performance.now() - sceneStart);
+
   ctx.save();
   ctx.fillStyle = "rgba(137, 168, 188, 0.2)";
   ctx.beginPath();
@@ -152,34 +164,43 @@ function drawScene() {
 
   const turtle = new TurtleCanvas(ctx);
   turtle.pensize(1);
-  drawBingDwenDwen(turtle);
+  drawBingDwenDwen(turtle, waveProgress, winkProgress, earProgress);
+  drawWaveOverlay(waveProgress);
 }
 
-function drawBingDwenDwen(turtle) {
-  turtle.penup();
-  turtle.goto(177, 112);
-  turtle.pencolor("lightgray");
-  turtle.pensize(3);
-  turtle.fillcolor("white");
-  turtle.begin_fill();
-  turtle.pendown();
-  turtle.setheading(80);
-  turtle.circle(-45, 200);
-  turtle.circle(-300, 23);
-  turtle.end_fill();
+function drawFloatingBanner(elapsed) {
+  const x = WIDTH / 2 + Math.sin(elapsed / 1800) * 44;
+  const y = 78 + Math.sin(elapsed / 2600) * 7;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.font = "700 26px Arial, Microsoft YaHei, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  drawBannerPill("和我互动吧  ·  PLAY WITH ME", "rgba(23, 32, 42, 0.66)");
+  ctx.restore();
+}
 
-  turtle.penup();
-  turtle.goto(182, 95);
-  turtle.pencolor("black");
-  turtle.pensize(1);
-  turtle.fillcolor("black");
-  turtle.begin_fill();
-  turtle.setheading(95);
-  turtle.pendown();
-  turtle.circle(-37, 160);
-  turtle.circle(-20, 50);
-  turtle.circle(-200, 30);
-  turtle.end_fill();
+function drawBannerPill(text, color) {
+  const metrics = ctx.measureText(text);
+  const width = metrics.width + 42;
+  const height = 42;
+  const radius = 21;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(-width / 2, -height / 2, width, height, radius);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.fillText(text, 0, 1);
+  ctx.restore();
+}
+
+function drawBingDwenDwen(turtle, waveProgress = 0, winkProgress = 0, earProgress = 0) {
+  drawRaisedHand(turtle, waveProgress);
 
   turtle.penup();
   turtle.goto(-73, 230);
@@ -219,28 +240,7 @@ function drawBingDwenDwen(turtle) {
   turtle.circle(-53, 160);
   turtle.end_fill();
 
-  turtle.penup();
-  turtle.goto(-130, 180);
-  turtle.pencolor("black");
-  turtle.pensize(1);
-  turtle.fillcolor("black");
-  turtle.begin_fill();
-  turtle.pendown();
-  turtle.setheading(120);
-  turtle.circle(-28, 160);
-  turtle.setheading(210);
-  turtle.circle(150, 20);
-  turtle.end_fill();
-
-  turtle.penup();
-  turtle.goto(90, 230);
-  turtle.setheading(40);
-  turtle.begin_fill();
-  turtle.pendown();
-  turtle.circle(-30, 170);
-  turtle.setheading(125);
-  turtle.circle(150, 23);
-  turtle.end_fill();
+  drawEarInners(turtle, earProgress);
 
   turtle.penup();
   turtle.goto(-180, -55);
@@ -298,40 +298,49 @@ function drawBingDwenDwen(turtle) {
   turtle.circle(-100, 50);
   turtle.end_fill();
 
-  turtle.penup();
-  turtle.goto(-47, 55);
-  turtle.fillcolor("white");
-  turtle.begin_fill();
-  turtle.pendown();
-  turtle.setheading(0);
-  turtle.circle(25, 360);
-  turtle.end_fill();
-  turtle.penup();
-  turtle.goto(-45, 62);
-  turtle.pencolor("darkslategray");
-  turtle.fillcolor("darkslategray");
-  turtle.begin_fill();
-  turtle.pendown();
-  turtle.setheading(0);
-  turtle.circle(19, 360);
-  turtle.end_fill();
-  turtle.penup();
-  turtle.goto(-45, 68);
-  turtle.fillcolor("black");
-  turtle.begin_fill();
-  turtle.pendown();
-  turtle.setheading(0);
-  turtle.circle(10, 360);
-  turtle.end_fill();
-  turtle.penup();
-  turtle.goto(-47, 86);
-  turtle.pencolor("white");
-  turtle.fillcolor("white");
-  turtle.begin_fill();
-  turtle.pendown();
-  turtle.setheading(0);
-  turtle.circle(5, 360);
-  turtle.end_fill();
+  if (winkProgress > 0 && winkSide < 0) {
+    drawClosedEye(-1, winkProgress);
+    turtle.penup();
+    turtle.goto(-47, 86);
+    turtle.pencolor("white");
+    turtle.fillcolor("white");
+    turtle.setheading(0);
+  } else {
+    turtle.penup();
+    turtle.goto(-47, 55);
+    turtle.fillcolor("white");
+    turtle.begin_fill();
+    turtle.pendown();
+    turtle.setheading(0);
+    turtle.circle(25, 360);
+    turtle.end_fill();
+    turtle.penup();
+    turtle.goto(-45, 62);
+    turtle.pencolor("darkslategray");
+    turtle.fillcolor("darkslategray");
+    turtle.begin_fill();
+    turtle.pendown();
+    turtle.setheading(0);
+    turtle.circle(19, 360);
+    turtle.end_fill();
+    turtle.penup();
+    turtle.goto(-45, 68);
+    turtle.fillcolor("black");
+    turtle.begin_fill();
+    turtle.pendown();
+    turtle.setheading(0);
+    turtle.circle(10, 360);
+    turtle.end_fill();
+    turtle.penup();
+    turtle.goto(-47, 86);
+    turtle.pencolor("white");
+    turtle.fillcolor("white");
+    turtle.begin_fill();
+    turtle.pendown();
+    turtle.setheading(0);
+    turtle.circle(5, 360);
+    turtle.end_fill();
+  }
 
   turtle.penup();
   turtle.goto(51, 82);
@@ -345,40 +354,49 @@ function drawBingDwenDwen(turtle) {
   turtle.circle(-120, 45);
   turtle.end_fill();
 
-  turtle.penup();
-  turtle.goto(79, 60);
-  turtle.fillcolor("white");
-  turtle.begin_fill();
-  turtle.pendown();
-  turtle.setheading(0);
-  turtle.circle(24, 360);
-  turtle.end_fill();
-  turtle.penup();
-  turtle.goto(79, 64);
-  turtle.pencolor("darkslategray");
-  turtle.fillcolor("darkslategray");
-  turtle.begin_fill();
-  turtle.pendown();
-  turtle.setheading(0);
-  turtle.circle(19, 360);
-  turtle.end_fill();
-  turtle.penup();
-  turtle.goto(79, 70);
-  turtle.fillcolor("black");
-  turtle.begin_fill();
-  turtle.pendown();
-  turtle.setheading(0);
-  turtle.circle(10, 360);
-  turtle.end_fill();
-  turtle.penup();
-  turtle.goto(79, 88);
-  turtle.pencolor("white");
-  turtle.fillcolor("white");
-  turtle.begin_fill();
-  turtle.pendown();
-  turtle.setheading(0);
-  turtle.circle(5, 360);
-  turtle.end_fill();
+  if (winkProgress > 0 && winkSide > 0) {
+    drawClosedEye(1, winkProgress);
+    turtle.penup();
+    turtle.goto(79, 88);
+    turtle.pencolor("white");
+    turtle.fillcolor("white");
+    turtle.setheading(0);
+  } else {
+    turtle.penup();
+    turtle.goto(79, 60);
+    turtle.fillcolor("white");
+    turtle.begin_fill();
+    turtle.pendown();
+    turtle.setheading(0);
+    turtle.circle(24, 360);
+    turtle.end_fill();
+    turtle.penup();
+    turtle.goto(79, 64);
+    turtle.pencolor("darkslategray");
+    turtle.fillcolor("darkslategray");
+    turtle.begin_fill();
+    turtle.pendown();
+    turtle.setheading(0);
+    turtle.circle(19, 360);
+    turtle.end_fill();
+    turtle.penup();
+    turtle.goto(79, 70);
+    turtle.fillcolor("black");
+    turtle.begin_fill();
+    turtle.pendown();
+    turtle.setheading(0);
+    turtle.circle(10, 360);
+    turtle.end_fill();
+    turtle.penup();
+    turtle.goto(79, 88);
+    turtle.pencolor("white");
+    turtle.fillcolor("white");
+    turtle.begin_fill();
+    turtle.pendown();
+    turtle.setheading(0);
+    turtle.circle(5, 360);
+    turtle.end_fill();
+  }
 
   turtle.penup();
   turtle.goto(37, 80);
@@ -448,21 +466,7 @@ function drawBingDwenDwen(turtle) {
   turtle.circle(-120, 100);
   turtle.penup();
 
-  turtle.penup();
-  turtle.goto(220, 115);
-  turtle.pencolor("brown");
   turtle.pensize(1);
-  turtle.fillcolor("brown");
-  turtle.begin_fill();
-  turtle.pendown();
-  turtle.setheading(36);
-  turtle.circle(-8, 180);
-  turtle.circle(-60, 24);
-  turtle.setheading(110);
-  turtle.circle(-60, 24);
-  turtle.circle(-8, 180);
-  turtle.end_fill();
-
   turtle.penup();
   turtle.goto(-5, -170);
   turtle.pendown();
@@ -495,4 +499,240 @@ function drawBingDwenDwen(turtle) {
   turtle.write("BEIJING 2022");
 }
 
+function drawRaisedHand(turtle, waveProgress = 0) {
+  const ease = Math.sin(waveProgress * Math.PI);
+  const angle = Math.sin(waveProgress * Math.PI * 6) * 0.2 * ease;
+  const pivotX = ORIGIN_X + 169;
+  const pivotY = ORIGIN_Y - 24;
+
+  turtle.ctx.save();
+  turtle.ctx.translate(pivotX, pivotY);
+  turtle.ctx.rotate(angle);
+  turtle.ctx.translate(-pivotX, -pivotY);
+
+  turtle.penup();
+  turtle.goto(177, 112);
+  turtle.pencolor("lightgray");
+  turtle.pensize(3);
+  turtle.fillcolor("white");
+  turtle.begin_fill();
+  turtle.pendown();
+  turtle.setheading(80);
+  turtle.circle(-45, 200);
+  turtle.circle(-300, 23);
+  turtle.end_fill();
+
+  turtle.penup();
+  turtle.goto(182, 95);
+  turtle.pencolor("black");
+  turtle.pensize(1);
+  turtle.fillcolor("black");
+  turtle.begin_fill();
+  turtle.setheading(95);
+  turtle.pendown();
+  turtle.circle(-37, 160);
+  turtle.circle(-20, 50);
+  turtle.circle(-200, 30);
+  turtle.end_fill();
+
+  turtle.penup();
+  turtle.goto(220, 115);
+  turtle.pencolor("brown");
+  turtle.pensize(1);
+  turtle.fillcolor("brown");
+  turtle.begin_fill();
+  turtle.pendown();
+  turtle.setheading(36);
+  turtle.circle(-8, 180);
+  turtle.circle(-60, 24);
+  turtle.setheading(110);
+  turtle.circle(-60, 24);
+  turtle.circle(-8, 180);
+  turtle.end_fill();
+
+  turtle.ctx.restore();
+}
+
+function drawEarInners(turtle, earProgress = 0) {
+  const ease = Math.sin(earProgress * Math.PI);
+  const leftAngle = -Math.sin(earProgress * Math.PI * 4) * 0.22 * ease;
+  const rightAngle = Math.sin(earProgress * Math.PI * 4) * 0.22 * ease;
+  const leftPivot = { x: ORIGIN_X - 95, y: ORIGIN_Y - 192 };
+  const rightPivot = { x: ORIGIN_X + 103, y: ORIGIN_Y - 224 };
+
+  turtle.ctx.save();
+  turtle.ctx.translate(leftPivot.x, leftPivot.y);
+  turtle.ctx.rotate(leftAngle);
+  turtle.ctx.translate(-leftPivot.x, -leftPivot.y);
+  drawLeftEarPath(turtle, "white", "lightgray", 10);
+  drawLeftEarPath(turtle, "black", "black", 1);
+  turtle.ctx.restore();
+
+  turtle.ctx.save();
+  turtle.ctx.translate(rightPivot.x, rightPivot.y);
+  turtle.ctx.rotate(rightAngle);
+  turtle.ctx.translate(-rightPivot.x, -rightPivot.y);
+  drawRightEarPath(turtle, "white", "lightgray", 10);
+  drawRightEarPath(turtle, "black", "black", 1);
+  turtle.ctx.restore();
+}
+
+function drawLeftEarPath(turtle, fill, stroke, lineWidth) {
+  turtle.penup();
+  turtle.goto(-130, 180);
+  turtle.pencolor(stroke);
+  turtle.pensize(lineWidth);
+  turtle.fillcolor(fill);
+  turtle.begin_fill();
+  turtle.pendown();
+  turtle.setheading(120);
+  turtle.circle(-28, 160);
+  turtle.setheading(210);
+  turtle.circle(150, 20);
+  turtle.end_fill();
+}
+
+function drawRightEarPath(turtle, fill, stroke, lineWidth) {
+  turtle.penup();
+  turtle.goto(90, 230);
+  turtle.pencolor(stroke);
+  turtle.pensize(lineWidth);
+  turtle.fillcolor(fill);
+  turtle.setheading(40);
+  turtle.begin_fill();
+  turtle.pendown();
+  turtle.circle(-30, 170);
+  turtle.setheading(125);
+  turtle.circle(150, 23);
+  turtle.end_fill();
+}
+
 drawScene();
+animationFrame = requestAnimationFrame(animate);
+
+function drawWaveOverlay(progress) {
+  if (progress <= 0) return;
+
+  const ease = Math.sin(progress * Math.PI);
+
+  ctx.save();
+  ctx.strokeStyle = `rgba(33, 91, 154, ${0.55 * ease})`;
+  ctx.lineWidth = 4;
+  ctx.lineCap = "round";
+  for (let i = 0; i < 3; i += 1) {
+    const offset = i * 22;
+    const wobble = Math.sin(progress * Math.PI * 6) * 8;
+    ctx.beginPath();
+    ctx.arc(ORIGIN_X + 230 + offset + wobble, ORIGIN_Y - 132 - offset * 0.15, 24 + i * 13, -0.9, 0.5);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function animate(time) {
+  const waveProgress = waveStart ? Math.min((time - waveStart) / 1100, 1) : 0;
+  const winkProgress = winkStart ? Math.min((time - winkStart) / 720, 1) : 0;
+  const earProgress = earStart ? Math.min((time - earStart) / 900, 1) : 0;
+  drawScene(waveProgress, winkProgress, earProgress);
+
+  if (waveStart && waveProgress >= 1) {
+    waveStart = 0;
+  }
+  if (winkStart && winkProgress >= 1) {
+    winkStart = 0;
+  }
+  if (earStart && earProgress >= 1) {
+    earStart = 0;
+  }
+
+  animationFrame = requestAnimationFrame(animate);
+}
+
+function canvasPoint(event) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: ((event.clientX - rect.left) / rect.width) * WIDTH,
+    y: ((event.clientY - rect.top) / rect.height) * HEIGHT
+  };
+}
+
+function isHandPoint(point) {
+  const handX = ORIGIN_X + 205;
+  const handY = ORIGIN_Y - 62;
+  const dx = point.x - handX;
+  const dy = point.y - handY;
+  return dx * dx + dy * dy < 86 * 86;
+}
+
+function isEyePoint(point) {
+  const leftEye = { x: ORIGIN_X - 45, y: ORIGIN_Y - 69 };
+  const rightEye = { x: ORIGIN_X + 79, y: ORIGIN_Y - 70 };
+  const leftDistance = (point.x - leftEye.x) ** 2 + (point.y - leftEye.y) ** 2;
+  const rightDistance = (point.x - rightEye.x) ** 2 + (point.y - rightEye.y) ** 2;
+  return leftDistance < 58 ** 2 || rightDistance < 58 ** 2;
+}
+
+function isEarPoint(point) {
+  const leftEar = { x: ORIGIN_X - 137, y: ORIGIN_Y - 176 };
+  const rightEar = { x: ORIGIN_X + 78, y: ORIGIN_Y - 176 };
+  const leftDistance = (point.x - leftEar.x) ** 2 + (point.y - leftEar.y) ** 2;
+  const rightDistance = (point.x - rightEar.x) ** 2 + (point.y - rightEar.y) ** 2;
+  return leftDistance < 74 ** 2 || rightDistance < 74 ** 2;
+}
+
+function drawClosedEye(side, progress) {
+  if (progress <= 0) return;
+
+  const close = Math.sin(progress * Math.PI);
+  const centerX = side < 0 ? ORIGIN_X - 45 : ORIGIN_X + 79;
+  const centerY = side < 0 ? ORIGIN_Y - 74 : ORIGIN_Y - 74;
+  const rotation = side < 0 ? -0.22 : 0.2;
+
+  ctx.save();
+  ctx.translate(centerX, centerY);
+  ctx.rotate(rotation * close);
+  ctx.strokeStyle = "white";
+  ctx.lineWidth = 7;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-24, 2);
+  ctx.quadraticCurveTo(0, 18 * close, 26, 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+canvas.addEventListener("click", (event) => {
+  const point = canvasPoint(event);
+
+  if (isHandPoint(point)) {
+    waveStart = performance.now();
+  } else if (isEyePoint(point)) {
+    winkSide = point.x < ORIGIN_X ? -1 : 1;
+    winkStart = performance.now();
+  } else if (isEarPoint(point)) {
+    earStart = performance.now();
+  } else {
+    return;
+  }
+
+  if (!animationFrame) {
+    animationFrame = requestAnimationFrame(animate);
+  }
+});
+
+canvas.addEventListener("pointermove", (event) => {
+  const point = canvasPoint(event);
+  const isOverHand = isHandPoint(point);
+  const isOverEye = isEyePoint(point);
+  const isOverEar = isEarPoint(point);
+  if (
+    isOverHand !== pointerOverHand ||
+    isOverEye !== pointerOverEye ||
+    isOverEar !== pointerOverEar
+  ) {
+    pointerOverHand = isOverHand;
+    pointerOverEye = isOverEye;
+    pointerOverEar = isOverEar;
+    canvas.style.cursor = isOverHand || isOverEye || isOverEar ? "pointer" : "default";
+  }
+});
